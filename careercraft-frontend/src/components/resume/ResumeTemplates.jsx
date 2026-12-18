@@ -1,6 +1,6 @@
 // src/components/resume/ResumeTemplates.jsx
 import React from 'react';
-import { Check, Eye, Download } from 'lucide-react';
+import { Check, Eye, Download, FileText } from 'lucide-react';
 
 const ResumeTemplates = ({ onTemplateSelect, selectedTemplate }) => {
   const templates = [

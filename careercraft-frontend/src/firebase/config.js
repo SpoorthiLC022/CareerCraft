@@ -1,26 +1,37 @@
-// src/firebase/config.js
-import { initializeApp } from "firebase/app";
+import { initializeApp, getApps } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
-// ✅ Replace these with your actual Firebase credentials
 const firebaseConfig = {
-  apiKey: "AIzaSyB-423QNbUvJa8j9ZCKbx6YckaXj1IncnE",
-  authDomain: "careercraft-921ef.firebaseapp.com",
-  projectId: "careercraft-921ef",
-  storageBucket: "careercraft-921ef.firebasestorage.app",
-  messagingSenderId: "86267079163",
-  appId: "1:86267079163:web:aeace189aeef7da387835e",
-  measurementId: "G-67FLS5NT9V",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
-// ✅ Initialize Firebase
-const app = initializeApp(firebaseConfig);
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId
+);
 
-// ✅ Export services for use in components
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+let app = null;
+let auth = null;
+let db = null;
+let storage = null;
 
+if (isFirebaseConfigured) {
+  app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+  storage = getStorage(app);
+} else if (typeof window !== "undefined") {
+  console.warn(
+    "Firebase environment variables (VITE_FIREBASE_*) are not configured. Authentication features will be unavailable until configured."
+  );
+}
+
+export { auth, db, storage };
 export default app;

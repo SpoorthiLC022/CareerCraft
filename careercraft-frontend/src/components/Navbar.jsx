@@ -14,6 +14,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import toast from 'react-hot-toast';
 
 const Navbar = ({ user }) => {
   const [isOpen, setIsOpen] = useState(false);

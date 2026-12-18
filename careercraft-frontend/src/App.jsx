@@ -15,7 +15,7 @@ import Signup from './pages/auth/Signup';
 import Dashboard from './pages/Dashboard';
 import ResumeBuilder from './pages/ResumeBuilder';
 import JobMatch from './pages/JobMatch';
-import Skillswap from './pages/Skillswap';
+import SkillSwap from './pages/SkillSwap';
 import Profile from './pages/Profile';
 
 function App() {
@@ -23,6 +23,10 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!auth) {
+      setLoading(false);
+      return undefined;
+    }
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUser(user);
       setLoading(false);
@@ -54,7 +58,7 @@ function App() {
             path="/dashboard" 
             element={
               <ProtectedRoute user={user}>
-                <Dashboard />
+                <Dashboard user={user} />
               </ProtectedRoute>
             } 
           />
@@ -62,7 +66,7 @@ function App() {
             path="/resume-builder" 
             element={
               <ProtectedRoute user={user}>
-                <ResumeBuilder />
+                <ResumeBuilder user={user} />
               </ProtectedRoute>
             } 
           />
@@ -70,7 +74,7 @@ function App() {
             path="/job-matches" 
             element={
               <ProtectedRoute user={user}>
-                <JobMatch />
+                <JobMatch user={user} />
               </ProtectedRoute>
             } 
           />
@@ -78,7 +82,7 @@ function App() {
             path="/skillswap" 
             element={
               <ProtectedRoute user={user}>
-                <Skillswap />
+                <SkillSwap user={user} />
               </ProtectedRoute>
             } 
           />
@@ -86,7 +90,7 @@ function App() {
             path="/profile" 
             element={
               <ProtectedRoute user={user}>
-                <Profile />
+                <Profile user={user} />
               </ProtectedRoute>
             } 
           />

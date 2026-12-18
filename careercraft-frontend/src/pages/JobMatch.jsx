@@ -1,249 +1,246 @@
-// src/pages/JobMatch.jsx
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { 
-  MapPin, 
-  Briefcase, 
-  DollarSign, 
-  Clock,
-  Star,
-  Filter,
-  Search,
-  Building
-} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Search, Briefcase, Bookmark, CheckCircle2, AlertCircle, Info } from "lucide-react";
+import toast from "react-hot-toast";
+import { loadUserResume } from "../utils/resumeStorage";
 
-const JobMatch = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState({
-    location: '',
-    salary: '',
-    type: '',
-    experience: ''
+const ROLE_TEMPLATES = [
+  {
+    id: "role-frontend",
+    title: "Frontend Engineer",
+    type: "Full-time",
+    location: "Remote / Hybrid",
+    skills: ["React", "JavaScript", "TypeScript", "HTML", "CSS", "Tailwind CSS", "Git"],
+    description: "Build accessible, responsive web interfaces using React, TypeScript, and modern CSS.",
+  },
+  {
+    id: "role-fullstack",
+    title: "Full-Stack Web Developer",
+    type: "Full-time",
+    location: "Hybrid",
+    skills: ["React", "Node.js", "Express", "SQL", "REST API", "Git", "Docker"],
+    description: "Design end-to-end web applications, REST APIs, and relational/NoSQL data models.",
+  },
+  {
+    id: "role-backend",
+    title: "Backend Node.js Developer",
+    type: "Full-time",
+    location: "Remote",
+    skills: ["Node.js", "Express", "PostgreSQL", "MySQL", "MongoDB", "Docker", "JWT"],
+    description: "Develop scalable backend services, authentication flows, and database integrations.",
+  },
+  {
+    id: "role-python-ml",
+    title: "Python & Data Engineer",
+    type: "Contract",
+    location: "Remote",
+    skills: ["Python", "SQL", "Pandas", "Scikit-learn", "FastAPI", "Docker"],
+    description: "Build data pipelines, ML inference APIs, and automated analytics workflows.",
+  },
+];
+
+const JobMatch = ({ user }) => {
+  const [userSkills, setUserSkills] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [customJD, setCustomJD] = useState("");
+  const [savedIds, setSavedIds] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(`careercraft_saved_jobs_${user?.uid || "guest"}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
   });
 
-  const jobs = [
-    {
-      id: 1,
-      title: 'Frontend Developer',
-      company: 'TechCorp Inc.',
-      location: 'San Francisco, CA',
-      type: 'Full-time',
-      salary: '$120,000 - $150,000',
-      experience: 'Mid-level',
-      match: 95,
-      posted: '2 days ago',
-      logo: '/api/placeholder/40/40',
-      skills: ['React', 'TypeScript', 'CSS', 'JavaScript'],
-      description: 'We are looking for a skilled Frontend Developer to join our dynamic team...'
-    },
-    {
-      id: 2,
-      title: 'UX Designer',
-      company: 'DesignStudio',
-      location: 'Remote',
-      type: 'Contract',
-      salary: '$80,000 - $100,000',
-      experience: 'Senior',
-      match: 88,
-      posted: '1 week ago',
-      logo: '/api/placeholder/40/40',
-      skills: ['Figma', 'UI/UX', 'Prototyping', 'User Research'],
-      description: 'Join our design team to create amazing user experiences...'
-    },
-    // Add more job objects...
-  ];
+  useEffect(() => {
+    loadUserResume(user?.uid).then((data) => {
+      setUserSkills(Array.isArray(data?.skills) ? data.skills : []);
+    });
+  }, [user?.uid]);
 
-  const MatchIndicator = ({ percentage }) => {
-    let color = 'bg-red-500';
-    if (percentage >= 80) color = 'bg-green-500';
-    else if (percentage >= 60) color = 'bg-yellow-500';
+  const normalizedUserSkills = useMemo(
+    () => new Set(userSkills.map((s) => s.trim().toLowerCase())),
+    [userSkills]
+  );
 
-    return (
-      <div className="flex items-center space-x-2">
-        <div className="w-16 bg-gray-200 rounded-full h-2">
-          <div 
-            className={`h-2 rounded-full ${color} transition-all duration-300`}
-            style={{ width: `${percentage}%` }}
-          ></div>
-        </div>
-        <span className="text-sm font-medium text-gray-700">{percentage}%</span>
-      </div>
-    );
+  const scoredRoles = useMemo(() => {
+    return ROLE_TEMPLATES.map((role) => {
+      const matched = role.skills.filter((s) => normalizedUserSkills.has(s.toLowerCase()));
+      const missing = role.skills.filter((s) => !normalizedUserSkills.has(s.toLowerCase()));
+      const match = role.skills.length > 0 ? Math.round((matched.length / role.skills.length) * 100) : 0;
+      return { ...role, matched, missing, match };
+    })
+      .filter((role) => {
+        const q = searchTerm.trim().toLowerCase();
+        const matchesQuery =
+          !q ||
+          role.title.toLowerCase().includes(q) ||
+          role.description.toLowerCase().includes(q) ||
+          role.skills.some((s) => s.toLowerCase().includes(q));
+        const matchesType = typeFilter === "All" || role.type === typeFilter;
+        return matchesQuery && matchesType;
+      })
+      .sort((a, b) => b.match - a.match);
+  }, [normalizedUserSkills, searchTerm, typeFilter]);
+
+  const customAnalysis = useMemo(() => {
+    if (!customJD.trim()) return null;
+    const jdLower = customJD.toLowerCase();
+    const matched = userSkills.filter((skill) => jdLower.includes(skill.toLowerCase()));
+    const commonKeywords = ["react", "node.js", "python", "sql", "typescript", "docker", "aws", "git", "express"];
+    const jdDetected = commonKeywords.filter((k) => jdLower.includes(k));
+    const missing = jdDetected.filter((k) => !normalizedUserSkills.has(k));
+    const score =
+      jdDetected.length > 0
+        ? Math.round(((jdDetected.length - missing.length) / jdDetected.length) * 100)
+        : matched.length > 0
+          ? 70
+          : 0;
+    return { matched, missing, score };
+  }, [customJD, userSkills, normalizedUserSkills]);
+
+  const toggleSave = (id) => {
+    const next = savedIds.includes(id) ? savedIds.filter((x) => x !== id) : [...savedIds, id];
+    setSavedIds(next);
+    window.localStorage.setItem(`careercraft_saved_jobs_${user?.uid || "guest"}`, JSON.stringify(next));
+    toast.success(savedIds.includes(id) ? "Removed from saved roles" : "Role saved");
   };
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Job Matches
-          </h1>
-          <p className="text-lg text-gray-600">
-            Discover opportunities that match your skills and preferences
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Role & Job Description Matcher</h1>
+          <p className="text-gray-600">
+            Matches your saved Resume Builder skills ({userSkills.length} detected) against role profiles or a custom job description.
           </p>
         </div>
 
-        {/* Search and Filters */}
+        <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl flex items-start space-x-3 text-sm text-blue-900">
+          <Info className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
+          <span>
+            Live external job-board feeds (e.g., Adzuna/LinkedIn API) are not connected; below are skill-based role benchmarks and a live custom Job Description matcher.
+          </span>
+        </div>
+
         <div className="card p-6 mb-8">
-          <div className="flex flex-col md:flex-row md:items-center space-y-4 md:space-y-0 md:space-x-4">
+          <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-5 w-5" />
               <input
                 type="text"
-                placeholder="Search jobs, companies, or keywords..."
+                placeholder="Search by role title or skill (e.g., React, Python, Docker)..."
                 className="input-field pl-10"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <button className="btn-secondary flex items-center">
-              <Filter className="h-4 w-4 mr-2" />
-              Filters
-            </button>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="input-field md:w-48"
+            >
+              <option value="All">All Types</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Contract">Contract</option>
+            </select>
           </div>
         </div>
 
-        {/* Jobs Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Jobs List */}
           <div className="lg:col-span-2 space-y-6">
-            {jobs.map((job, index) => (
+            {scoredRoles.map((role, index) => (
               <motion.div
-                key={job.id}
-                initial={{ opacity: 0, y: 20 }}
+                key={role.id}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                className="card p-6 hover:shadow-lg transition-shadow duration-300 cursor-pointer"
+                transition={{ delay: index * 0.05 }}
+                className="card p-6"
               >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-start space-x-4">
-                    <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
-                      <Building className="h-6 w-6 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900 hover:text-blue-600 transition-colors">
-                        {job.title}
-                      </h3>
-                      <p className="text-gray-600">{job.company}</p>
-                    </div>
+                <div className="flex items-start justify-between gap-4 mb-3">
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                      <Briefcase className="h-5 w-5 text-blue-600" />
+                      {role.title}
+                    </h3>
+                    <p className="text-sm text-gray-500 mt-1">
+                      {role.type} • {role.location}
+                    </p>
                   </div>
                   <div className="text-right">
-                    <MatchIndicator percentage={job.match} />
-                    <span className="text-xs text-gray-500 mt-1 block">Match score</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                  <div className="flex items-center text-sm text-gray-600">
-                    <MapPin className="h-4 w-4 mr-1" />
-                    {job.location}
-                  </div>
-                  <div className="flex items-center text-sm text-gray-600">
-                    <Briefcase className="h-4 w-4 mr-1" />
-                    {job.type}
-                  </div>
-                  <div className="flex items-center text-sm text-gray-600">
-                    <DollarSign className="h-4 w-4 mr-1" />
-                    {job.salary}
-                  </div>
-                  <div className="flex items-center text-sm text-gray-600">
-                    <Clock className="h-4 w-4 mr-1" />
-                    {job.posted}
-                  </div>
-                </div>
-
-                <p className="text-gray-600 text-sm mb-4 line-clamp-2">
-                  {job.description}
-                </p>
-
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {job.skills.map((skill, skillIndex) => (
-                    <span
-                      key={skillIndex}
-                      className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-full"
+                    <span className="text-lg font-bold text-blue-600">{role.match}% Match</span>
+                    <button
+                      onClick={() => toggleSave(role.id)}
+                      className={`mt-1 flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border ${
+                        savedIds.includes(role.id)
+                          ? "bg-blue-50 border-blue-300 text-blue-700"
+                          : "bg-white border-gray-300 text-gray-600"
+                      }`}
                     >
-                      {skill}
-                    </span>
-                  ))}
+                      <Bookmark className="h-3.5 w-3.5" />
+                      {savedIds.includes(role.id) ? "Saved" : "Save"}
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex justify-between items-center">
-                  <button className="btn-primary text-sm">
-                    Apply Now
-                  </button>
-                  <button className="btn-secondary text-sm">
-                    Save for Later
-                  </button>
+                <p className="text-sm text-gray-700 mb-4">{role.description}</p>
+
+                <div className="flex flex-wrap gap-2">
+                  {role.skills.map((skill) => {
+                    const hasIt = normalizedUserSkills.has(skill.toLowerCase());
+                    return (
+                      <span
+                        key={skill}
+                        className={`text-xs px-2.5 py-1 rounded-full font-medium flex items-center gap-1 ${
+                          hasIt ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {hasIt ? <CheckCircle2 className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
+                        {skill}
+                      </span>
+                    );
+                  })}
                 </div>
               </motion.div>
             ))}
+
+            {scoredRoles.length === 0 && (
+              <div className="card p-8 text-center text-gray-500">
+                No role templates match your search filter.
+              </div>
+            )}
           </div>
 
-          {/* Sidebar - Job Insights */}
-          <div className="lg:col-span-1">
-            <div className="card p-6 mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                Job Match Insights
-              </h3>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-gray-600">Frontend Roles</span>
-                    <span className="font-medium">95% match</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div className="bg-green-500 h-2 rounded-full" style={{ width: '95%' }}></div>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-gray-600">UX/UI Roles</span>
-                    <span className="font-medium">78% match</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div className="bg-yellow-500 h-2 rounded-full" style={{ width: '78%' }}></div>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-gray-600">Full-stack Roles</span>
-                    <span className="font-medium">65% match</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div className="bg-orange-500 h-2 rounded-full" style={{ width: '65%' }}></div>
-                  </div>
-                </div>
+          <div className="card p-6 h-fit">
+            <h2 className="text-lg font-bold text-gray-900 mb-2">Custom Job Description Match</h2>
+            <p className="text-sm text-gray-600 mb-4">
+              Paste any job description to compare it against your saved resume skills.
+            </p>
+            <textarea
+              rows={6}
+              value={customJD}
+              onChange={(e) => setCustomJD(e.target.value)}
+              placeholder="Paste job requirements here..."
+              className="input-field mb-4"
+            />
+            {customAnalysis && (
+              <div className="space-y-3 border-t pt-4">
+                <p className="text-sm font-semibold text-gray-900">
+                  Estimated Skill Overlap: <span className="text-blue-600">{customAnalysis.score}%</span>
+                </p>
+                {customAnalysis.matched.length > 0 && (
+                  <p className="text-xs text-green-700">
+                    Matched: {customAnalysis.matched.join(", ")}
+                  </p>
+                )}
+                {customAnalysis.missing.length > 0 && (
+                  <p className="text-xs text-amber-700">
+                    Missing common keywords: {customAnalysis.missing.join(", ")}
+                  </p>
+                )}
               </div>
-            </div>
-
-            <div className="card p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                Top Skills in Demand
-              </h3>
-              <div className="space-y-3">
-                {[
-                  { skill: 'React', demand: 'High', jobs: '12,345' },
-                  { skill: 'TypeScript', demand: 'High', jobs: '8,765' },
-                  { skill: 'Node.js', demand: 'Medium', jobs: '6,543' },
-                  { skill: 'AWS', demand: 'High', jobs: '9,876' }
-                ].map((item, index) => (
-                  <div key={index} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                    <div>
-                      <span className="font-medium text-gray-900">{item.skill}</span>
-                      <span className={`ml-2 text-xs px-2 py-1 rounded-full ${
-                        item.demand === 'High' 
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-yellow-100 text-yellow-800'
-                      }`}>
-                        {item.demand}
-                      </span>
-                    </div>
-                    <span className="text-sm text-gray-600">{item.jobs} jobs</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
